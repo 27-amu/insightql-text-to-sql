@@ -11,3 +11,5 @@ requests>=2.31
 boto3>=1.34
 streamlit>=1.50
 plotly>=5.20
+duckdb>=1.1
+fastembed>=0.4

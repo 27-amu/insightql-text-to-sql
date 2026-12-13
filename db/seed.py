@@ -108,12 +108,48 @@ def load(database_url: str, n_customers: int, n_orders: int) -> None:
         conn.commit()
 
 
+DUCKDB_TABLES = {
+    "customers": ("customer_id INTEGER PRIMARY KEY, name VARCHAR, city VARCHAR, state VARCHAR, "
+                  "segment VARCHAR, signup_date DATE"),
+    "products": ("product_id INTEGER PRIMARY KEY, name VARCHAR, category VARCHAR, sub_category VARCHAR, "
+                 "unit_price DECIMAL(10,2), unit_cost DECIMAL(10,2)"),
+    "orders": "order_id INTEGER PRIMARY KEY, customer_id INTEGER, order_date DATE, status VARCHAR, channel VARCHAR",
+    "order_items": ("order_item_id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, "
+                    "unit_price DECIMAL(10,2), discount DECIMAL(4,2)"),
+    "returns": ("return_id INTEGER PRIMARY KEY, order_id INTEGER, return_date DATE, reason VARCHAR, "
+                "refund_amount DECIMAL(12,2)"),
+}
+
+
+def load_duckdb(path: str, n_customers: int = 2000, n_orders: int = 20000) -> None:
+    """Build the same dataset in a DuckDB file (free demo: no database server needed)."""
+    import duckdb
+
+    data = dict(zip(DUCKDB_TABLES, generate(n_customers, n_orders), strict=True))
+    Path(path).unlink(missing_ok=True)
+    con = duckdb.connect(path)
+    import pandas as pd
+
+    for table, ddl in DUCKDB_TABLES.items():
+        con.execute(f"CREATE TABLE {table} ({ddl})")
+        cols = [c.split()[0] for c in ddl.split(", ")]
+        frame = pd.DataFrame(data[table], columns=cols)  # bulk insert via a DataFrame scan
+        con.register("frame", frame)
+        con.execute(f"INSERT INTO {table} SELECT * FROM frame")
+        con.unregister("frame")
+    con.close()
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--database-url", default=os.environ.get("ADMIN_DATABASE_URL"))
     ap.add_argument("--customers", type=int, default=2000)
     ap.add_argument("--orders", type=int, default=20000)
+    ap.add_argument("--duckdb", help="write a DuckDB file at this path instead of PostgreSQL")
     args = ap.parse_args()
+    if args.duckdb:
+        load_duckdb(args.duckdb, args.customers, args.orders)
+        raise SystemExit(0)
     if not args.database_url:
         raise SystemExit("Pass --database-url or set ADMIN_DATABASE_URL")
     load(args.database_url, args.customers, args.orders)

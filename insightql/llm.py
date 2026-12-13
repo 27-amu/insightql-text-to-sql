@@ -69,9 +69,30 @@ class BedrockProvider:
         return resp["output"]["message"]["content"][0]["text"]
 
 
+class GroqProvider:
+    """Free hosted demo: Groq for SQL and summaries, local fastembed model for embeddings."""
+
+    def __init__(self, s: Settings):
+        from insightql.free_providers import LocalEmbedder
+
+        self.s = s
+        self.embedder = LocalEmbedder()
+
+    def embed(self, texts):
+        return self.embedder.embed(texts).tolist()
+
+    def chat(self, system, messages):
+        from insightql.free_providers import groq_chat
+
+        return groq_chat([{"role": "system", "content": system}, *messages], self.s.groq_api_key,
+                         self.s.groq_model, temperature=0, max_tokens=1000)
+
+
 def get_provider(s: Settings) -> Provider:
     if s.llm_provider == "bedrock":
         return BedrockProvider(s)
     if s.llm_provider == "ollama":
         return OllamaProvider(s)
+    if s.llm_provider == "groq":
+        return GroqProvider(s)
     raise ValueError(f"Unknown LLM_PROVIDER {s.llm_provider!r}")

@@ -22,7 +22,12 @@ class Settings:
     knowledge_dir: Path = field(default_factory=lambda: Path(_env("KNOWLEDGE_DIR", str(ROOT / "knowledge"))))
     chroma_dir: str = field(default_factory=lambda: _env("CHROMA_DIR", str(ROOT / ".chroma")))
 
-    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "ollama"))  # ollama | bedrock
+    # ollama | bedrock | groq (free hosted demo). Defaults to groq when a GROQ_API_KEY is present.
+    llm_provider: str = field(
+        default_factory=lambda: _env("LLM_PROVIDER", "groq" if os.environ.get("GROQ_API_KEY") else "ollama")
+    )
+    groq_api_key: str = field(default_factory=lambda: _env("GROQ_API_KEY", ""))
+    groq_model: str = field(default_factory=lambda: _env("GROQ_MODEL", "llama-3.3-70b-versatile"))
     aws_region: str = field(default_factory=lambda: _env("AWS_REGION", "us-east-1"))
     bedrock_chat_model: str = field(default_factory=lambda: _env("BEDROCK_CHAT_MODEL", "amazon.nova-lite-v1:0"))
     bedrock_embed_model: str = field(
