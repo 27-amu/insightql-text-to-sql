@@ -1,5 +1,18 @@
 # InsightQL: RAG Text-to-SQL Analytics Assistant
 
+**🚀 Live demo: [amit-insightql.streamlit.app](https://amit-insightql.streamlit.app)** 
+Free hosted demo: Groq LLM, local embeddings, and a read-only DuckDB copy of the sample warehouse (the PostgreSQL SQL is transpiled with sqlglot).
+
+<details><summary>Run the demo yourself</summary>
+
+Deploy `streamlit_app.py` on [Streamlit Community Cloud](https://share.streamlit.io) (Python 3.12) and add a free [Groq API key](https://console.groq.com/keys) to the app's secrets:
+
+```toml
+GROQ_API_KEY = "gsk_..."
+```
+Locally: `GROQ_API_KEY=gsk_... streamlit run streamlit_app.py`. The demo needs the key to write SQL.
+</details>
+
 Ask business questions in plain English, like *"What was the return rate by category last quarter?"*, and get the answer as **SQL, a table, an auto-selected chart and a short AI-written insight**. Every answer comes from queries run on a live PostgreSQL database.
 
 The LLM doesn't memorise the schema. **Retrieval-Augmented Generation** pulls three kinds of context from a **ChromaDB** vector store for each question:
