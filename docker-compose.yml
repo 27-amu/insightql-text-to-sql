@@ -1,0 +1,49 @@
+# Local stack: PostgreSQL + seed job + FastAPI + Streamlit.
+# The LLM runs in Ollama on your host machine (ollama serve) unless LLM_PROVIDER=bedrock.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin_password
+      POSTGRES_DB: insightql
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d insightql"]
+      interval: 3s
+      retries: 20
+
+  seed:
+    build: .
+    command: python db/seed.py
+    environment:
+      ADMIN_DATABASE_URL: postgresql://admin:admin_password@db:5432/insightql
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://insightql_reader:reader_password_change_me@db:5432/insightql
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5-coder:7b}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      CHROMA_DIR: /app/.chroma
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["8000:8000"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+  ui:
+    build: .
+    command: streamlit run ui/app.py --server.port 8501 --server.address 0.0.0.0
+    environment:
+      API_URL: http://api:8000
+    ports: ["8501:8501"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

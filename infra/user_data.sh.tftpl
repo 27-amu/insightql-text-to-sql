@@ -1,0 +1,29 @@
+#!/bin/bash
+# First-boot setup for the InsightQL app host (Amazon Linux 2023).
+set -euo pipefail  # no -x: keeps passwords out of the cloud-init log
+
+dnf install -y docker git
+systemctl enable --now docker
+
+REGION="${region}"
+ADMIN_PW=$(aws ssm get-parameter --region "$REGION" --name "${admin_param}" --with-decryption --query Parameter.Value --output text)
+READER_PW=$(aws ssm get-parameter --region "$REGION" --name "${reader_param}" --with-decryption --query Parameter.Value --output text)
+ADMIN_URL="postgresql://${admin_user}:$ADMIN_PW@${db_host}:5432/insightql?sslmode=require"
+READER_URL="postgresql://insightql_reader:$READER_PW@${db_host}:5432/insightql?sslmode=require"
+
+git clone --depth 1 "${repo_url}" /opt/insightql
+cd /opt/insightql
+docker build -t insightql .
+docker network create insightql || true
+
+# Create schema, load sample data and set the read-only role's password.
+docker run --rm -e ADMIN_DATABASE_URL="$ADMIN_URL" -e READER_PASSWORD="$READER_PW" insightql python db/seed.py
+
+docker run -d --restart unless-stopped --name api --network insightql \
+  -e DATABASE_URL="$READER_URL" -e LLM_PROVIDER=bedrock -e AWS_REGION="$REGION" \
+  -e BEDROCK_CHAT_MODEL="${chat_model}" -e BEDROCK_EMBED_MODEL="${embed_model}" -e CHROMA_DIR=/tmp/chroma \
+  insightql
+
+docker run -d --restart unless-stopped --name ui --network insightql -p 8501:8501 \
+  -e API_URL=http://api:8000 \
+  insightql streamlit run ui/app.py --server.port 8501 --server.address 0.0.0.0

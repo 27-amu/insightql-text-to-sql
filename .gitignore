@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.chroma/
+.pytest_cache/
+.ruff_cache/
+eval/results_*.json
+infra/.terraform/
+infra/*.tfstate*
+infra/.terraform.lock.hcl
+infra/terraform.tfvars
+.env

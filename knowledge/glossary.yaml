@@ -1,0 +1,37 @@
+# Business definitions. Retrieved so the model uses the company's metric definitions, not its own guesses.
+- term: revenue (also sales, GMV, turnover)
+  definition: >
+    SUM(order_items.quantity * order_items.unit_price * (1 - order_items.discount)) counting only orders
+    with orders.status IN ('delivered', 'shipped'). Cancelled and returned orders are excluded.
+
+- term: gross margin / profit
+  definition: >
+    revenue minus cost, where cost = SUM(order_items.quantity * products.unit_cost) over the same
+    delivered or shipped orders. Margin % = gross margin / revenue * 100.
+
+- term: average order value (AOV)
+  definition: revenue divided by COUNT(DISTINCT orders.order_id) of delivered or shipped orders.
+
+- term: return rate
+  definition: >
+    COUNT of orders with status = 'returned' divided by COUNT of orders with status IN ('delivered', 'returned'),
+    as a percentage.
+
+- term: cancellation rate
+  definition: COUNT of orders with status = 'cancelled' divided by COUNT of all orders, as a percentage.
+
+- term: active customers
+  definition: COUNT(DISTINCT orders.customer_id) with at least one order in the period, any status except 'cancelled'.
+
+- term: new customers
+  definition: customers whose signup_date falls inside the period.
+
+- term: time periods
+  definition: >
+    Use PostgreSQL date functions on orders.order_date. "last month" = the previous full calendar month:
+    order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE).
+    "this year" = order_date >= date_trunc('year', CURRENT_DATE). "last 90 days" = order_date >= CURRENT_DATE - 90.
+    For monthly trends group by date_trunc('month', order_date)::date AS month and ORDER BY month.
+
+- term: top / best
+  definition: Rank by revenue unless the question names another measure. Default to the top 10.

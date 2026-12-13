@@ -1,0 +1,53 @@
+# Data dictionary. Each table becomes one retrievable document in the vector store.
+relationships: >
+  orders.customer_id -> customers.customer_id; order_items.order_id -> orders.order_id;
+  order_items.product_id -> products.product_id; returns.order_id -> orders.order_id (at most one return per order).
+
+tables:
+  customers:
+    description: One row per registered customer, with location and business segment.
+    columns:
+      customer_id: integer primary key
+      name: customer full name
+      city: city of the customer, e.g. Bengaluru, Mumbai, Delhi
+      state: Indian state, e.g. Karnataka, Maharashtra, Tamil Nadu
+      segment: "'Consumer', 'Corporate' or 'Small Business'"
+      signup_date: date the customer registered
+
+  products:
+    description: Product catalogue with list price and unit cost, grouped into category and sub_category.
+    columns:
+      product_id: integer primary key
+      name: product name
+      category: "'Electronics', 'Home', 'Fashion' or 'Books'"
+      sub_category: e.g. Phones, Laptops, Accessories, Kitchen, Furniture, Decor, Men, Women, Footwear, Fiction, Technology
+      unit_price: current list price in INR
+      unit_cost: cost to the company per unit in INR, used for margin
+
+  orders:
+    description: One row per customer order (order header). Use order_date for any time-based question.
+    columns:
+      order_id: integer primary key
+      customer_id: foreign key to customers
+      order_date: date the order was placed
+      status: "'delivered', 'shipped', 'cancelled' or 'returned'"
+      channel: "sales channel: 'web', 'mobile' or 'marketplace'"
+
+  order_items:
+    description: Order lines. Holds quantity, the price actually charged and the discount. Revenue is computed from this table.
+    columns:
+      order_item_id: integer primary key
+      order_id: foreign key to orders
+      product_id: foreign key to products
+      quantity: units bought
+      unit_price: price per unit charged on this order in INR (before discount)
+      discount: fraction between 0 and 1, e.g. 0.1 means 10% off
+
+  returns:
+    description: Returned orders with the return reason and refunded amount.
+    columns:
+      return_id: integer primary key
+      order_id: foreign key to orders (unique)
+      return_date: date the return was received
+      reason: "'Damaged', 'Wrong item', 'Size issue', 'Not as described' or 'Changed mind'"
+      refund_amount: amount refunded in INR
